@@ -781,3 +781,27 @@ Default / Low / High / Max 四行原生单选项。
 
 **回归**：`test/level-fixed.browser.test.mjs`（锁滚动 / 不被压扁 / 面板够高时完整可见 /
 列表页仍可滚）。把 `overflow:clip` 改回 `overflow:hidden` 时"改 scrollTop 不动"那条立刻 FAIL。
+
+## DSH 0.3.0-rc.1 契约变化与修复（真机验证）
+
+宿主从 0.2.x 升到 0.3.0-rc.1，模型选单改了四处，插件对应修了四处。这一轮不是在
+夹具里猜的：起了一个临时 web profile（`dsh --profile webtest`）挂上插件，用
+ego-browser 在真实 0.3.0 页面上点开菜单、进列表、拖滑杆，逐步验证。
+
+| 宿主变化 | 旧插件表现 | 修法 |
+| --- | --- | --- |
+| `pane` 从字符串改成对象 `{kind: root / model / effort}` | `paneOf` 恒为 null，导航读不到"到站"，**点模型行进不去列表**（用户反馈） | `paneOf` 同时认字符串和 `{kind}` |
+| 模型列表外壳 `role="group"`（列表本身才是 `role="menu"`） | 扫描只拿到内层，外壳上的 `.dshp-levelPage`/灰框没人清 → 列表顶部残留蓝色「High」 | `scanOnce` 末尾按外壳兜底清理 |
+| `OFF_HIDDEN_PROVIDERS`：DeepSeek 官方隐藏 "off" 档 | radio 比 `reasoning.efforts` 少一项，按序号减 offset 整体错位 → 拖到 Max 实际提交 Low，**档位不变** | `effortIdOf` 改为按**档位名**对齐 `efforts[].name`，序号只做兜底 |
+| Esc/导航事件更容易被重渲染吃掉 | 点灰框后菜单原地不动 | 新增 `setPaneOf()`：直接 `hook.queue.dispatch({kind:'model'})`；失败才退回 Esc + 点行 |
+
+**真机结果**（web profile + ego-browser）：
+
+- 点触发器 → 档位页 + 滑杆（`aria-valuenow` 正确）；
+- 点顶部模型行 → 模型列表（搜索框 + 29 个模型、可滚动、无残留「High」）；
+- 列表里选 DeepSeek-V4-Pro → 菜单自动回到档位页，触发器标题变成 `DeepSeek-V4-Pro · High`；
+- 拖滑杆到最右 → 触发器标题 `DeepSeek-V4-Pro · Max`，宿主 `aria-checked` 跟到 Max，菜单不关；
+- 把 `client.js` 换回 b721082 再跑同一条流程：点模型行后菜单停在档位页不动 —— 复现用户报的问题。
+
+**回归**：新增 `test/pane.browser.test.mjs`（pane 两代形态 + `setPaneOf` dispatch）、
+`test/effort-id.browser.test.mjs`（隐藏 off 档后按名字对齐）。
