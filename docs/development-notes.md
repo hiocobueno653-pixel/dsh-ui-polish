@@ -805,3 +805,31 @@ ego-browser 在真实 0.3.0 页面上点开菜单、进列表、拖滑杆，逐�
 
 **回归**：新增 `test/pane.browser.test.mjs`（pane 两代形态 + `setPaneOf` dispatch）、
 `test/effort-id.browser.test.mjs`（隐藏 off 档后按名字对齐）。
+
+## 0.3.0-rc.2 点击卡顿：量出来的归因与优化
+
+用户反馈"点击的时候有点卡"。在真机 web profile 上量了一轮（PerformanceObserver longtask +
+CDP CPU profile + 给 getBoundingClientRect 数调用）：
+
+- 点一次触发器 → 档位页 ready：约 58–69ms，其中有 66ms 的 longtask；
+  `getBoundingClientRect` 19 次、累计 ~40ms self time（强同步布局）；
+  `querySelectorAll` 19 次，`focus` 3–4 次（~25ms）。
+- 菜单开着什么都不干时：`watchTimer` 每 150ms 全量 scan 一次
+  （`p === "effort" → need = true`），1 秒内 qsa 从 33 涨到 88。
+
+| 热点 | 修法 |
+| --- | --- |
+| `visibleMenu()` 每次 `querySelectorAll('[role=menu]')` 再逐个量矩形 | `lastVisibleMenu` 缓存：命中只量一个节点（**必须校验仍是 role=menu**） |
+| `relabelTrigger()` 每轮对全部 role=menu 做 gbcr | 改用 `visibleMenu()` |
+| `scanOnce` 自己再查一遍 role=menu | 用 `visibleMenu()` 的单菜单结果 |
+| `watchTimer` 档位页常驻 `need=true` → 每 150ms 全量 scan | 只在结构不完整（没滑杆/没灰框）才扫；模型列表的 hook 兜底保留 |
+| `installSlider` 的 `settle(6)` 每帧 `measure()`（offsetWidth 强制布局） | 宽度与上一帧相同（有 ResizeObserver 兜底）就提前收工；删掉多余的 rAF(measure) |
+
+**踩到的坑（已修）**：缓存命中只查 `isConnected` + 矩形时，0.3.0 从档位页切模型列表
+会把同一个 MenuSurface 根的 role 从 menu 改成 group（列表本身才是里面的 role=menu）。
+缓存于是永远返回 group 根 → 看不到内层列表 → `hookModelPicks` 挂不上 → 选完模型
+回不到滑杆页（真机复现，`hooked 50→0`）。给缓存命中加
+`cached.getAttribute("role") === "menu"` 后恢复。
+
+**实测（同环境）**：trigger→level 58→33ms；qsa 19→10；菜单开着 1 秒空闲的 qsa 88→10
+（不再常驻扫描）；1 秒 idle 无 longtask。
