@@ -833,3 +833,24 @@ CDP CPU profile + 给 getBoundingClientRect 数调用）：
 
 **实测（同环境）**：trigger→level 58→33ms；qsa 19→10；菜单开着 1 秒空闲的 qsa 88→10
 （不再常驻扫描）；1 秒 idle 无 longtask。
+
+## 流畅度 + 功耗：把常驻唤醒和重复布局继续压掉
+
+上一轮（17c1065）把每次点击的重复布局读砍掉一半后，这一轮盯的是"平时也在耗"的部分：
+
+| 常驻开销 | 改法 |
+| --- | --- |
+| `visibleMenu()` 每次缓存命中都要一次 `getBoundingClientRect`（一流程 40+ 次） | 10ms 内同帧结果复用（`lastVisibleMenuAt`），一帧最多量一次 |
+| `watchTimer` 在菜单开着时永远每 150ms 醒一次 | 连续 4 个 tick 无事可做（need=false）就 `stopWatch()`；下次 DOM 变动 scanBurst 会再 startWatch |
+| `sliderGuardTimer` 每次换档后 40ms×2.5s（60 次）空转 | 宿主 `aria-checked` 追到所选档后连验 2 拍即停表（`sliderGuardSettled`） |
+| 主 MutationObserver 武装后永远挂在 body 上：聊天流式输出每秒几十次 DOM 变动，每条都过 `mutationTouchesMenu` | 菜单关闭后 `sleepMo()`（disconnect）；任何 pointerdown/keydown 的 `wakeMo()` 立即重挂 |
+
+**修掉一个自己踩的坑**：观察器睡眠的第一次实现会在首次 pointerdown 的 rAF 扫描里就睡下去
+（那次扫描跑在 click 之前、菜单还没长出来）→ 第一次点击菜单不会自动进滑杆页。
+加 `moHadMenu`（见过菜单之后才允许睡）堵住。
+另外 `setPaneOf("model"/"effort")` 成功后补 `nudgeMenu()`：哪怕观察器刚睡下去，60ms 的补扫
+也会把模型项钩子 / 滑杆装回来，不再靠 watchTimer 碰巧还活着。
+
+**验证**：真机流（点触发器→档位页→模型行→列表→换模型→回档位页→拖滑杆）全部正常；
+在列表页停留 1.5s（watch 已停）后再选模型也正常。仍要跑：glass / level-hide / level-fixed /
+pane / effort-id / freeze / slider / fx 全绿。
