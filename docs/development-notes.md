@@ -854,3 +854,32 @@ CDP CPU profile + 给 getBoundingClientRect 数调用）：
 **验证**：真机流（点触发器→档位页→模型行→列表→换模型→回档位页→拖滑杆）全部正常；
 在列表页停留 1.5s（watch 已停）后再选模型也正常。仍要跑：glass / level-hide / level-fixed /
 pane / effort-id / freeze / slider / fx 全绿。
+
+## 「进模型列表时闪一下旧的模型选择器」：blur → close() → pane 被打回 ROOT
+
+用户录屏（30fps，111 帧）逐帧看：点模型行后，第 48–56 帧（≈0.3s）显示的是宿主原生的
+「模型 / 推理等级 / 智能体团队协作」两行页（不是我们的滑杆页、也不是列表）——
+就是用户说的「旧的模型选择器样式」。
+
+真机 trace（MutationObserver + 5ms 采样，给 openModelList 各分支打日志）抓到：
+
+```
+openModelList entry → OM.body pane=root → setPane model ok → OM.body pane=null
+→ OM !live branch → trigger.click() → enhance auto-advance click row1
+→ OM.body pane=effort → setPane model ok → OM.body pane=model
+```
+
+`pane` 在 openModelList 第一帧就已经是 `root` —— 根因是 **blur**：
+`openModelList` 开头的 `clearOurNodes(menu)` 把 `.dshp-slider`（此刻 document.activeElement）
+remove 掉 → 焦点掉到 body → 宿主 React 的 onBlur 看到 `relatedTarget === null` →
+`close()`（`setOpen(false)` + `setPane(ROOT_PANE)`）。于是后续 `trigger.click()` 的
+`show()` 从 `ROOT_PANE` 起（还有 `enhanceModelMenu` 的 auto-advance 把 root 点成 effort），
+中间那几帧原生两行页就露出来了（veilMenu 只 veil 了当时那个节点，React 又换了新节点）。
+
+**修法**：`clearOurNodes` 在删节点前，若焦点在它要删的子树里，先把焦点挪到 menu 自身
+（临时 `tabindex="-1"`，仍在 menuRef 里）→ onBlur 的 `menuRef.current.contains(relatedTarget)`
+为真 → 直接 return，不 close。
+
+**验证**：修后同一 trace 变成 `level page → 108ms 后 group SEARCH`（无 root 中间态）；
+整条链路（开菜单→滑杆页→点模型行→列表→换模型→回滑杆页→拖滑杆）仍通；
+新增 `test/focus-keep.browser.test.mjs`（断言 clearOurNodes 后 activeElement 仍是 menu）。
