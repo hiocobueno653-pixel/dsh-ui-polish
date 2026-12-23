@@ -883,3 +883,24 @@ remove 掉 → 焦点掉到 body → 宿主 React 的 onBlur 看到 `relatedTarg
 **验证**：修后同一 trace 变成 `level page → 108ms 后 group SEARCH`（无 root 中间态）；
 整条链路（开菜单→滑杆页→点模型行→列表→换模型→回滑杆页→拖滑杆）仍通；
 新增 `test/focus-keep.browser.test.mjs`（断言 clearOurNodes 后 activeElement 仍是 menu）。
+
+## 0.3.0-rc.4：「偶尔露出原生档位列表」—— React 重渲染抹掉了导航遮挡的 class
+
+用户截图：`Deepseek-V4.1-Flash · Off` 时偶尔出现宿主的原生档位列表（Off / Minimal /
+Medium / Xhigh / Max，带勾；没有滑杆、没有灰框）。
+
+复现（webtest rc.4 + 每帧 rAF 采样，stress 脚本）：pick 模型之后的两帧里
+`[data-model-menu]` 的 className 是 `_4xPJAW_surface _9r0rkG_menu`（无 dshp-levelPage、
+无 dshp-navBusy）、opacity 1、5 个 menuitemradio 全部可见 → 原生档位列表。
+
+原因：`afterModelPicked` 里 `setPaneOf(live, "effort")` 之前虽然 `veilMenu(live)` 给
+menu 加了 `dshp-navBusy`，但 React 从两行页切到档位页时会用自己的 className prop
+（`menu settingsMenu` → `menu`）**整串覆写 class 属性**，把我们的 class 抹掉 →
+遮挡失效 → 要等下一次 scanBurst（≈ 60ms 的 nudge）才装好滑杆，中间就露出原生列表。
+
+修法：`veilMenu` 除了加 class 再 `setAttribute("data-dshp-veil","1")`；CSS 增
+`[data-dshp-veil]{opacity:0!important;pointer-events:none}`（React 不碰它没声明过的
+属性，抹不掉）；`unveilMenu` 摘属性；`isModelSurface` 也把该属性当作"导航中"（不放残影）。
+
+**验证**：同一条 stress —— 修前 BAD frames 2 帧；修后 0 帧。多模型来回切（3 档↔5 档）
+仍无 BAD。新增 `test/veil-attr.browser.test.mjs`；全部旧测试仍绿。
