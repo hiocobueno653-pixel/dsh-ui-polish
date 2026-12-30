@@ -49,7 +49,7 @@ async function mount(opts = {}) {
     [role='menuitemradio'],[role='menuitem']{display:flex;width:220px;padding:8px 10px;border:0;background:none;border-radius:8px;cursor:pointer;font:inherit;text-align:left}
   </style></head><body>
     <div data-slot="conversation.input.model"><button title="DeepSeek-V41-Flash · High">
-      <span class="_triggerLabel_">DeepSeek-V41-Flash</span><span class="_triggerEffort_">High</span>
+      <span class="_triggerLabel_"><span data-provider-id="p" data-model-id="m"><span data-slot="conversation.input.model.label">DeepSeek-V41-Flash</span></span></span><span class="_triggerCaption_">High</span>
     </button></div>
     <div id="host"></div>
   </body></html>`);
@@ -190,11 +190,14 @@ console.log('3. "选择强度" 只在滑杆页显示');
     return document.querySelector('.dshp-head').closest('[role=menu]') ? true : false;
   });
   check('档位页标记已建立', onLevel);
-  const lvlText = await page.evaluate(() => {
-    const l = document.querySelector("[class*='triggerLabel']");
-    return l ? l.textContent : null;
+  const lvl = await page.evaluate(() => {
+    const b = document.querySelector("[data-slot='conversation.input.model'] button");
+    const l = b.querySelector("[class*='triggerLabel']");
+    const tag = b.querySelector('.dshp-selectEffort');
+    return { mode: b.getAttribute('data-dshp-mode'), tag: tag ? tag.textContent : null, hostLabel: l ? l.textContent : null, childCount: l ? l.children.length : 0 };
   });
-  check('★ 档位页显示「选择强度」', lvlText === '选择强度', String(lvlText));
+  check('★ 档位页显示「选择强度」', lvl.mode === 'effort' && lvl.tag === '选择强度', JSON.stringify(lvl));
+  check('★ 不改写宿主模型标签（React 子树保留）', lvl.hostLabel === 'DeepSeek-V41-Flash' && lvl.childCount === 1, JSON.stringify(lvl));
 
   /* 离开到列表页 */
   await page.evaluate(() => { window.__pane = 'model'; window.__render(); });
@@ -203,11 +206,13 @@ console.log('3. "选择强度" 只在滑杆页显示');
   await page.waitForTimeout(200);
   const offText = await page.evaluate(() => {
     window.__lib.relabelTrigger();
+    const b = document.querySelector("[data-slot='conversation.input.model'] button");
     const l = document.querySelector("[class*='triggerLabel']");
-    const e = document.querySelector("[class*='triggerEffort']");
-    return { label: l ? l.textContent : null, effort: e ? e.textContent : null };
+    const e = document.querySelector("[class*='triggerCaption']");
+    return { label: l ? l.textContent : null, effort: e ? e.textContent : null, mode: b.getAttribute('data-dshp-mode'), tag: !!b.querySelector('.dshp-selectEffort') };
   });
   check('★ 列表页恢复模型名', offText.label === 'DeepSeek-V41-Flash', String(offText.label));
+  check('列表页撤掉滑杆页触发器属性/节点', offText.mode === null && !offText.tag, JSON.stringify(offText));
   check('★ 列表页恢复档位名', offText.effort === 'High', String(offText.effort));
   await page.close();
 }
@@ -307,10 +312,11 @@ console.log('7. 收起菜单后恢复宿主原文案');
   await page.waitForTimeout(300);
   const whileOpen = await page.evaluate(() => {
     window.__lib.relabelTrigger();
-    const l = document.querySelector("[class*='triggerLabel']");
-    return l ? l.textContent : null;
+    const b = document.querySelector("[data-slot='conversation.input.model'] button");
+    const tag = b.querySelector('.dshp-selectEffort');
+    return { mode: b.getAttribute('data-dshp-mode'), tag: tag ? tag.textContent : null };
   });
-  check('打开时显示「选择强度」', whileOpen === '选择强度', String(whileOpen));
+  check('打开时显示「选择强度」', whileOpen.mode === 'effort' && whileOpen.tag === '选择强度', JSON.stringify(whileOpen));
 
   /* 收起：宿主把菜单节点整个从 DOM 摘掉（真机行为）。
      这里用**插件自己的** mutationTouchesMenu + MutationObserver 链路，
@@ -333,12 +339,14 @@ console.log('7. 收起菜单后恢复宿主原文案');
     window.__pane = 'root'; window.__menuOpen = false; window.__render();
     await new Promise(r => setTimeout(r, 250));
     lib.relabel();
+    const b = document.querySelector("[data-slot='conversation.input.model'] button");
     const l = document.querySelector("[class*='triggerLabel']");
-    const e = document.querySelector("[class*='triggerEffort']");
-    return { label: l ? l.textContent : null, effort: e ? e.textContent : null, scans: lib.scans() };
+    const e = document.querySelector("[class*='triggerCaption']");
+    return { label: l ? l.textContent : null, effort: e ? e.textContent : null, mode: b.getAttribute('data-dshp-mode'), tag: !!b.querySelector('.dshp-selectEffort'), scans: lib.scans() };
   }, INSTALL_SRC);
   check('★ 收起被识别为菜单变动', afterClose.scans >= 1, 'scans=' + afterClose.scans);
   check('★ 收起后恢复模型名', afterClose.label === 'DeepSeek-V41-Flash', String(afterClose.label));
+  check('收起后摘掉滑杆页触发器属性/节点', afterClose.mode === null && !afterClose.tag, JSON.stringify(afterClose));
   check('★ 收起后恢复档位名', afterClose.effort === 'High', String(afterClose.effort));
   check('无页面报错', errors.length === 0, errors.join('|'));
   await page.close();

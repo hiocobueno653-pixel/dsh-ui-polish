@@ -1,20 +1,22 @@
 {
   "name": "dsh-ui-polish",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSH UI 打磨层：补上宿主漏画的浮层材质（菜单/选择器 → 毛玻璃），并留出后续界面细节修复的位置。纯 CSS，不改结构、不碰数据。",
+  "description": "DSH UI 打磨层：补上宿主浮层毛玻璃、把模型推理等级换成滑杆，并在滑杆页右上角放上 Team 开关。浏览器侧注入，不改会话数据。",
   "main": "./src/cordis.js",
   "exports": {
     ".": "./src/cordis.js",
     "./client": "./lib/client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "src",
     "lib",
     "cordis.patch.yml",
-    "assets"
+    "assets",
+    "icon.svg"
   ],
   "dsh": {
     "bundle": {
@@ -23,18 +25,21 @@
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-ui-chat",
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection"
       ],
       "platform": "web"
     }
   },
   "engines": {
+    "dsh": "^0.4.1-alpha.1",
     "node": ">=22.18.0"
   },
   "scripts": {
-    "test": "node test/freeze.browser.test.mjs && node test/glass.browser.test.mjs && node test/nav.browser.test.mjs && node test/selftest.browser.test.mjs && node test/slider.browser.test.mjs && node test/fx.browser.test.mjs && node test/level-hide.browser.test.mjs && node test/level-fixed.browser.test.mjs && node test/pane.browser.test.mjs && node test/effort-id.browser.test.mjs && node test/focus-keep.browser.test.mjs && node test/veil-attr.browser.test.mjs"
+    "test": "node test/freeze.browser.test.mjs && node test/glass.browser.test.mjs && node test/nav.browser.test.mjs && node test/selftest.browser.test.mjs && node test/slider.browser.test.mjs && node test/fx.browser.test.mjs && node test/level-hide.browser.test.mjs && node test/level-fixed.browser.test.mjs && node test/pane.browser.test.mjs && node test/effort-id.browser.test.mjs && node test/focus-keep.browser.test.mjs && node test/veil-attr.browser.test.mjs && node test/compat.browser.test.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
-  }
+  },
+  "icon": "./icon.svg"
 }

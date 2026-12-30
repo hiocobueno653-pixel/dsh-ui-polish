@@ -53,7 +53,7 @@ const SHELL = (extraCss = '') => `<!doctype html><html><head><style>${cssText}
   [role='menuitemradio'],[role='menuitem']{display:flex;width:220px;padding:8px 10px;border:0;background:none;border-radius:8px;cursor:pointer;font:inherit;text-align:left}
   ${extraCss}</style></head><body>
   <div data-slot="conversation.input.model"><button title="DeepSeek-V41-Flash · High">
-    <span class="_triggerLabel_">DeepSeek-V41-Flash</span><span class="_triggerEffort_">High</span></button></div>
+    <span class="_triggerLabel_"><span data-provider-id="p" data-model-id="m"><span data-slot="conversation.input.model.label">DeepSeek-V41-Flash</span></span></span><span class="_triggerCaption_">High</span></button></div>
   <div id="host"></div></body></html>`;
 
 console.log('A. 自触发扫描循环会被抑制');
@@ -119,7 +119,7 @@ console.log('B. 换模型后触发器名称跟着变');
     const lib = new Function(src + 'return { relabelTrigger: relabelTrigger };')();
     const btn = document.querySelector("[data-slot='conversation.input.model'] button");
     const lab = btn.querySelector("[class*='triggerLabel']");
-    const eff = btn.querySelector("[class*='triggerEffort']");
+    const eff = btn.querySelector("[class*='triggerCaption']");
     const before = lab.textContent;
     /* 模拟在列表里选了另一个模型：宿主改了 title 并重渲染文案 */
     btn.setAttribute('title', 'hy3-WorkBuddy · Max');
@@ -128,6 +128,7 @@ console.log('B. 换模型后触发器名称跟着变');
     lib.relabelTrigger();
     const afterLabel = lab.textContent;
     const afterEff = eff.textContent;
+    const afterMode = btn.getAttribute('data-dshp-mode');
     /* 再模拟滑杆页 → 收起，验证两个方向都正确 */
     document.getElementById('host').innerHTML =
       '<div role="menu">' + ['Off','Low','High','Max'].map((l,i) =>
@@ -135,18 +136,23 @@ console.log('B. 换模型后触发器名称跟着变');
     const menu = document.getElementById('host').firstElementChild;
     menu.classList.add('dshp-levelPage');
     lib.relabelTrigger();
-    const onLevel = lab.textContent;
+    const tagOn = btn.querySelector('.dshp-selectEffort');
+    const onLevel = { mode: btn.getAttribute('data-dshp-mode'), tag: tagOn ? tagOn.textContent : null, hostLabel: lab.textContent };
     menu.classList.remove('dshp-levelPage');
     lib.relabelTrigger();
-    return { before: before, afterLabel: afterLabel, afterEff: afterEff,
-             onLevel: onLevel, backLabel: lab.textContent, backEff: eff.textContent };
+    return { before: before, afterLabel: afterLabel, afterEff: afterEff, afterMode: afterMode,
+             onLevel: onLevel, backLabel: lab.textContent, backEff: eff.textContent,
+             backMode: btn.getAttribute('data-dshp-mode'), backTag: !!btn.querySelector('.dshp-selectEffort') };
   }, SRC);
   check('初始是原模型名', res.before === 'DeepSeek-V41-Flash', String(res.before));
   check('★ 换模型后名称更新', res.afterLabel === 'hy3-WorkBuddy', String(res.afterLabel));
   check('★ 换模型后档位更新', res.afterEff === 'Max', String(res.afterEff));
-  check('滑杆页显示「选择强度」', res.onLevel === '选择强度', String(res.onLevel));
+  check('非滑杆页不改触发器属性', res.afterMode === null, String(res.afterMode));
+  check('滑杆页显示「选择强度」', res.onLevel.mode === 'effort' && res.onLevel.tag === '选择强度', JSON.stringify(res.onLevel));
+  check('★ 滑杆页不改写宿主 label', res.onLevel.hostLabel === 'hy3-WorkBuddy', String(res.onLevel.hostLabel));
   check('★ 收起后是新模型名（不是旧的）', res.backLabel === 'hy3-WorkBuddy', String(res.backLabel));
   check('收起后是新档位名', res.backEff === 'Max', String(res.backEff));
+  check('收起后摘掉属性与自定义节点', res.backMode === null && !res.backTag, JSON.stringify({ mode: res.backMode, tag: res.backTag }));
   check('无页面报错', errors.length === 0, errors.join('|'));
   await page.close();
 }

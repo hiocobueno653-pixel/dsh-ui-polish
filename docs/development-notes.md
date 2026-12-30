@@ -904,3 +904,51 @@ menu 加了 `dshp-navBusy`，但 React 从两行页切到档位页时会用自�
 
 **验证**：同一条 stress —— 修前 BAD frames 2 帧；修后 0 帧。多模型来回切（3 档↔5 档）
 仍无 BAD。新增 `test/veil-attr.browser.test.mjs`；全部旧测试仍绿。
+
+## 0.4.1 适配（2026-12）
+
+当前运行版本 `0.4.1-alpha.1`，`package.json` 声明 `engines.dsh: ^0.4.1-alpha.1`。
+
+### 触发器契约：`triggerCaption` 与嵌套 label
+
+- 宿主的档位元素从 `triggerEffort` 改名为 `triggerCaption`；title 在 Team 模式下变成
+  `模型 · 档位 · Team`，不能再按“最后一段”猜档位。`splitTriggerTitle` 改为优先用 caption
+  文本定位 title 中的档位段，模型名不再被 Team 后缀污染。
+- `triggerLabel` 里面是宿主渲染的嵌套 span（带 `data-provider-id` / `data-model-id`），
+  插件不再写它的 `textContent`（否则会拆掉 React 子树）。滑杆页给按钮打
+  `data-dshp-mode="effort"`，CSS 藏起宿主 label/caption 并显示 `.dshp-selectEffort`
+  「选择强度」节点；离开滑杆页只摘属性和节点。
+
+### Team 开关（滑杆页右上角）
+
+- 0.4.1 的根菜单新增 `conversation.input.model.options`，当前由 agent-team 插件贡献
+  「智能体团队协作」行，点进去才是 Switch；旧插件自动推进到档位页会把这一行藏掉。
+- 现在在滑杆页右上角直接画 `.dshp-teamSwitch`：
+  - `ctx.inject(["sessions","remote","remote:agentTeams"], ...)` 拿服务；
+  - 通过 `sessions.binding(sessionId).session.projections.faceOf("agentTeam")` 读状态；
+  - 调用 `remote.agentTeams.setEnabled(sessionId, enabled)` 切换，并尽量同步
+    `configForms.get("agent-team").set("defaultEnabled", enabled)`；
+  - 没有 agent-team 服务或当前是子代理会话时不渲染开关；模型选择锁定/提交中时禁用。
+- 关闭时读取 `modelSelection.lastUsed`：已使用过的会话先弹确认（文案走宿主 `agent-team` 词典）；
+  取消不调用 remote，确认后才切换。remote 失败/默认值保存失败会回滚并提示。
+- 切换中不要 `disabled=true`：禁用一个持有焦点的按钮会把焦点丢到 body，宿主 `onBlur`
+  会立刻关菜单。改用 `aria-busy` + click 守卫，并在扫描时只把"掉出菜单或仍在隐藏 radio"
+  的焦点挪回滑杆，不抢 Team 开关的焦点。
+- `remote:agentTeams` 可能比页面晚就绪：桥接就绪后若菜单已经开着，会补跑一次
+  `enhanceModelMenu` 把开关装上去。
+
+### Esc：一次关闭的两段式（0.4.1 时序）
+
+旧版在真实 Esc 后同时给焦点元素和菜单派发两个合成 Esc；0.4.1 里 React 还没提交
+root 状态，第二次仍按旧 pane 处理，结果只退回 root 不关闭。另外，焦点落在插件自己
+插入的非 React 节点（滑杆 / Team 开关 / 灰框）时，宿主的 React `onKeyDown` 收不到
+真实 Esc。现在 `armEscClose` 按 `paneOf(menu)` 分阶段：仍在 effort/model 时每隔
+90ms 最多补两次回退 Esc；到 root 后再只派发一次关闭 Esc，必要时 90ms 后补一次。
+
+### 测试
+
+- 旧夹具的 `triggerEffort` 更新为 `triggerCaption`，label 换成嵌套 span；
+- 新增 `test/compat.browser.test.mjs` 覆盖：Team 后缀解析、宿主 label 保留、
+  Team 开关状态/服务调用/锁定/子代理隐藏/清理、Esc 在非 React 焦点下关闭；
+- `slider.browser.test.mjs` 的飞行交接等待从固定 30 帧改为至少 700ms，
+  避免 120/144Hz 屏幕上 30 帧不足 300ms 导致的假失败。

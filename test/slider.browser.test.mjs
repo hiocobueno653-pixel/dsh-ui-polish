@@ -424,10 +424,14 @@ console.log('飞行交接：滑行半途滑杆被宿主重建时，动画接得�
     const travel = parseFloat(s2.style.getPropertyValue('--dshp-travel'));
     const firstX = parseFloat(s2.style.getPropertyValue('--dshp-x'));
     const samples = [];
-    for (let i = 0; i < 30; i++) {    /* ~500ms：盖住交接放行 + 补完滑行 + 时长收回 */
+    /* 至少 700ms：高刷屏（120/144Hz）上 30 帧只有 200~250ms，
+       会早于 seg+40ms 的时长收回定时器，测试会假失败。 */
+    const startedAt = performance.now();
+    for (let i = 0; i < 160; i++) {
       await new Promise(r => requestAnimationFrame(r));
       const k = s2.querySelector('.dshp-sliderKnob');
       if (k) samples.push(tx(k));
+      if (i >= 29 && performance.now() - startedAt >= 700) break;
     }
     return {
       travel, oldX, firstX, count: menu.querySelectorAll('.dshp-slider').length,
@@ -476,10 +480,12 @@ console.log('飞行交接：滑行半途滑杆被宿主重建时，动画接得�
     const travel = parseFloat(s3.style.getPropertyValue('--dshp-travel'));
     const firstX = parseFloat(s3.style.getPropertyValue('--dshp-x'));
     const samples = [];
-    for (let i = 0; i < 30; i++) {
+    const startedAt = performance.now();
+    for (let i = 0; i < 160; i++) {
       await new Promise(r => requestAnimationFrame(r));
       const k = s3.querySelector('.dshp-sliderKnob');
       if (k) samples.push(tx(k));
+      if (i >= 29 && performance.now() - startedAt >= 700) break;
     }
     return {
       travel, oldX, firstX,

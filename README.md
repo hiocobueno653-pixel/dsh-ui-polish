@@ -1,7 +1,7 @@
 # dsh-ui-polish
 
 DSH（DeepSeek Harness）桌面端的 UI 打磨插件：**宿主界面哪里粗糙，这里补哪里**。
-浏览器侧纯注入，不改宿主结构、不碰会话数据，卸载即恢复原样。
+当前适配 **DSH 0.4.1-alpha.1**：浏览器侧注入，不改写宿主 React 节点、不碰会话数据，卸载即恢复原样。
 
 ![推理强度滑杆](assets/slider-demo.png)
 
@@ -60,10 +60,20 @@ DSH（DeepSeek Harness）桌面端的 UI 打磨插件：**宿主界面哪里粗�
 ### 5. 更顺的模型选择流程
 
 - 点输入框上的模型控件，一次点击直达档位页（滑杆）；
-- 点顶部模型行，直达模型列表；
+- 点顶部模型行，直达模型列表（宿主提供搜索框时照常可用）；
 - 在列表里选了带推理档位的模型，自然过渡回滑杆页；没有档位的模型直接完成选择；
 - Esc 一次关闭整个菜单，不会退回中间层；
-- 触发器上的「模型 · 档位」名称实时更新。
+- 触发器上的「模型 · 档位」名称实时更新；打开滑杆页时显示「选择强度」（用属性 + CSS 切换，不改写宿主嵌套的模型标签）。
+
+### 6. Team 开关
+
+0.4.1 把「智能体团队协作」放进了模型根菜单；本插件直接把它做成滑杆页**右上角的 Team 开关**：
+
+- 开关状态读取宿主 Session 的 `agentTeam` 投影，切换调用宿主 `remote.agentTeams.setEnabled`；
+- 关闭时若会话已有使用记录（`modelSelection.lastUsed`），与宿主 Team 设置页一样先弹出确认，取消不会切换；
+- 尽量同步新会话默认值 `defaultEnabled`；切换失败或默认值保存失败会给出提示并回滚/提示；
+- 模型选择锁定/提交中时禁用；子代理会话或未启用 agent-team 插件时不显示；
+- 键盘聚焦在 Team 开关上时，增强扫描不会把焦点抢回滑杆；Team 模式给触发器 `title` 追加的「· Team」后缀不会污染模型名解析。
 
 ## 安装
 
@@ -108,14 +118,15 @@ dshUiPolish.setFx(false)       // 只要滑杆、不要特效
 
 ```powershell
 npm install
-npm test    # 6 套 Playwright 回归：freeze / glass / nav / selftest / slider / fx```
+npm test    # 13 套 Playwright 回归：freeze / glass / nav / selftest / slider / fx / level-hide / level-fixed / pane / effort-id / focus-keep / veil-attr / compat
+```
 
-测试用系统 Chrome（可用 `DSHP_CHROME` 指定路径），无需下载浏览器。
+测试用系统 Chrome（可用 `DSHP_CHROME` 指定路径；没有 Chrome 时可指向 Edge 的 `msedge.exe`），无需下载浏览器。
 `test/live-verify.mjs` 可在真机 DSH 实例里验证毛玻璃与滑杆，用法见脚本头注释。
 
 开发过程中的排查记录、宿主 DOM 契约和踩坑笔记（白屏根因、滑杆几何、Esc 行为、
-异步提交窗口等）整理在 [docs/development-notes.md](docs/development-notes.md)，
-改 `lib/client.js` 之前建议先读它。
+异步提交窗口、0.4.1 的 `triggerCaption` / Team 选项 / Esc 时序等）整理在
+[docs/development-notes.md](docs/development-notes.md)，改 `lib/client.js` 之前建议先读它。
 
 ## 注意事项
 
