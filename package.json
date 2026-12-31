@@ -1,9 +1,9 @@
 {
   "name": "dsh-ui-polish",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "DSH UI 打磨层：补上宿主浮层毛玻璃、把模型推理等级换成滑杆，并在滑杆页右上角放上 Team 开关。浏览器侧注入，不改会话数据。",
+  "description": "DSH UI 打磨层：浮层毛玻璃 + 紧凑悬浮的模型强度滑杆与 Team 开关。浏览器侧注入，不改会话数据。",
   "main": "./src/cordis.js",
   "exports": {
     ".": "./src/cordis.js",

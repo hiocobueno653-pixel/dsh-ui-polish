@@ -148,7 +148,7 @@ console.log('B. 换模型后触发器名称跟着变');
   check('★ 换模型后名称更新', res.afterLabel === 'hy3-WorkBuddy', String(res.afterLabel));
   check('★ 换模型后档位更新', res.afterEff === 'Max', String(res.afterEff));
   check('非滑杆页不改触发器属性', res.afterMode === null, String(res.afterMode));
-  check('滑杆页显示「选择强度」', res.onLevel.mode === 'effort' && res.onLevel.tag === '选择强度', JSON.stringify(res.onLevel));
+  check('滑杆页不注入文案覆盖层', res.onLevel.mode === null && res.onLevel.tag === null, JSON.stringify(res.onLevel));
   check('★ 滑杆页不改写宿主 label', res.onLevel.hostLabel === 'hy3-WorkBuddy', String(res.onLevel.hostLabel));
   check('★ 收起后是新模型名（不是旧的）', res.backLabel === 'hy3-WorkBuddy', String(res.backLabel));
   check('收起后是新档位名', res.backEff === 'Max', String(res.backEff));

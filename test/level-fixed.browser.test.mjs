@@ -142,7 +142,7 @@ console.log('滑杆不被压扁');
     return { shrink: getComputedStyle(s).flexShrink, sliderH: s.getBoundingClientRect().height, trackH: t.getBoundingClientRect().height };
   });
   check('滑杆 flex-shrink 是 0', r.shrink === '0', r.shrink);
-  check('轨道没被压扁（20px）', Math.abs(r.trackH - 20) < 1, JSON.stringify(r));
+  check('轨道没被压扁（22px）', Math.abs(r.trackH - 22) < 1, JSON.stringify(r));
   await page.close();
 }
 

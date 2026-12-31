@@ -173,7 +173,7 @@ console.log('2. dshp-advancing 标记会被清掉（退出列表后可再次推�
   await page.close();
 }
 
-console.log('3. "选择强度" 只在滑杆页显示');
+console.log('3. 收起态保留宿主模型名与档位文案');
 {
   const { page } = await mount();
   await page.evaluate(() => window.__open());
@@ -196,7 +196,7 @@ console.log('3. "选择强度" 只在滑杆页显示');
     const tag = b.querySelector('.dshp-selectEffort');
     return { mode: b.getAttribute('data-dshp-mode'), tag: tag ? tag.textContent : null, hostLabel: l ? l.textContent : null, childCount: l ? l.children.length : 0 };
   });
-  check('★ 档位页显示「选择强度」', lvl.mode === 'effort' && lvl.tag === '选择强度', JSON.stringify(lvl));
+  check('★ 滑杆页不再注入「选择强度」覆盖层', lvl.mode === null && lvl.tag === null, JSON.stringify(lvl));
   check('★ 不改写宿主模型标签（React 子树保留）', lvl.hostLabel === 'DeepSeek-V41-Flash' && lvl.childCount === 1, JSON.stringify(lvl));
 
   /* 离开到列表页 */
@@ -301,12 +301,12 @@ console.log('6. 没有推理强度的模型 → 直接进模型列表');
   await page.close();
 }
 
-console.log('7. 收起菜单后恢复宿主原文案');
+console.log('7. 收起菜单后保持宿主原文案');
 {
   const { page, errors } = await mount();
   await drive(page, () => window.__open());
   await page.waitForTimeout(200);
-  /* 进档位页 → 装滑杆 → 文案变「选择强度」 */
+  /* 进档位页 → 装滑杆 → 收起态胶囊仍保留宿主文案 */
   await page.evaluate(() => { window.__pane = 'effort'; window.__render(); });
   await drive(page, () => window.__enhance(document.getElementById('menu')));
   await page.waitForTimeout(300);
@@ -316,7 +316,7 @@ console.log('7. 收起菜单后恢复宿主原文案');
     const tag = b.querySelector('.dshp-selectEffort');
     return { mode: b.getAttribute('data-dshp-mode'), tag: tag ? tag.textContent : null };
   });
-  check('打开时显示「选择强度」', whileOpen.mode === 'effort' && whileOpen.tag === '选择强度', JSON.stringify(whileOpen));
+  check('打开时触发器仍是宿主文案（不注入覆盖层）', whileOpen.mode === null && whileOpen.tag === null, JSON.stringify(whileOpen));
 
   /* 收起：宿主把菜单节点整个从 DOM 摘掉（真机行为）。
      这里用**插件自己的** mutationTouchesMenu + MutationObserver 链路，

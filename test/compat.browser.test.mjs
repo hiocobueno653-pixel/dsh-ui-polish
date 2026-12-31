@@ -53,7 +53,7 @@ async function boot(page, ctxSource) {
   }, { source, ctxSource });
 }
 
-console.log('A. 0.4.1 触发器文案与 Team 后缀');
+console.log('A. 0.4.1 触发器文案、Team 后缀与紧凑卡片');
 {
   const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   const errors = [];
@@ -66,20 +66,36 @@ console.log('A. 0.4.1 触发器文案与 Team 后缀');
     const lab = b.querySelector("[class*='triggerLabel']");
     const cap = b.querySelector("[class*='triggerCaption']");
     const tag = b.querySelector('.dshp-selectEffort');
+    const menu = document.getElementById('menu');
+    const menuRect = menu.getBoundingClientRect();
+    const menuCss = getComputedStyle(menu);
+    const triggerRect = b.getBoundingClientRect();
+    const triggerCss = getComputedStyle(b);
+    const trackRect = document.querySelector('.dshp-sliderTrack')?.getBoundingClientRect();
+    const levelCss = getComputedStyle(document.querySelector('.dshp-levelLabel'));
     return {
       modelRow: document.querySelector('.dshp-modelName')?.textContent,
       level: document.querySelector('.dshp-levelLabel')?.textContent,
+      levelFont: levelCss.fontSize,
       slider: !!document.querySelector('.dshp-slider'),
       mode: b.getAttribute('data-dshp-mode'), tag: tag?.textContent,
       hostLabel: lab?.textContent, hostChildren: lab?.children.length,
+      labelDisplay: lab && getComputedStyle(lab).display,
+      capDisplay: cap && getComputedStyle(cap).display,
       capText: cap?.textContent, title: b.getAttribute('title'),
+      menu: { w: menuRect.width, h: menuRect.height, radius: menuCss.borderRadius, padding: menuCss.padding },
+      trigger: { h: triggerRect.height, radius: triggerCss.borderRadius, bg: triggerCss.backgroundColor },
+      track: trackRect && { h: trackRect.height, w: trackRect.width },
       teamSwitch: !!document.querySelector('.dshp-teamSwitch'),
     };
   });
   check('滑杆页装上滑杆', info.slider && info.level === 'Max', JSON.stringify(info));
   check('★ Team 后缀不会污染模型名', info.modelRow === MODEL, String(info.modelRow));
-  check('★ 滑杆页显示「选择强度」', info.mode === 'effort' && info.tag === '选择强度', JSON.stringify(info));
-  check('★ 不改写宿主嵌套 label 与 title', info.hostLabel === MODEL && info.hostChildren === 1 && info.capText === 'Max' && info.title === MODEL + ' · Max · Team', JSON.stringify({ label: info.hostLabel, children: info.hostChildren, cap: info.capText, title: info.title }));
+  check('★ 滑杆页不再注入「选择强度」覆盖层', info.mode === null && !info.tag, JSON.stringify(info));
+  check('★ 不改写宿主嵌套 label / caption 与 title', info.hostLabel === MODEL && info.hostChildren === 1 && info.capText === 'Max' && info.labelDisplay !== 'none' && info.capDisplay !== 'none' && info.title === MODEL + ' · Max · Team', JSON.stringify({ label: info.hostLabel, children: info.hostChildren, cap: info.capText, labelDisplay: info.labelDisplay, capDisplay: info.capDisplay, title: info.title }));
+  check('★ 悬浮卡片 310×110 / 圆角 16px / 无内边距', Math.abs(info.menu.w - 310) < 0.5 && Math.abs(info.menu.h - 110) < 0.5 && info.menu.radius === '16px' && info.menu.padding === '0px', JSON.stringify(info.menu));
+  check('★ 收起态触发器为小型浅灰胶囊', info.trigger.h === 30 && info.trigger.radius === '999px' && !/rgba\(0, 0, 0, 0\)/.test(info.trigger.bg), JSON.stringify(info.trigger));
+  check('★ 强度标题 18px，滑杆轨道 22px', info.levelFont === '18px' && !!info.track && Math.abs(info.track.h - 22) < 0.5, JSON.stringify({ levelFont: info.levelFont, track: info.track }));
   check('没有 Team 服务时不显示开关', info.teamSwitch === false, String(info.teamSwitch));
   check('无页面报错', errors.length === 0, errors.join('|'));
   await page.close();
