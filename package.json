@@ -1,6 +1,6 @@
 {
   "name": "dsh-ui-polish",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "DSH UI 打磨层：浮层毛玻璃 + 紧凑悬浮的模型强度滑杆与 Team 开关。浏览器侧注入，不改会话数据。",
